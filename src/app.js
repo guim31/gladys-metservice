@@ -139,6 +139,7 @@ export class MetServiceApp {
       this.blockedUntil = 0;
       this.keyRefused = false;
       this.issues.clear();
+      this.failedAt.clear();
     }
     this.resolved = resolveTowns(this.config);
     if (this.resolved.unknown.length > 0) {
@@ -148,6 +149,11 @@ export class MetServiceApp {
       `${this.towns.length} town(s) followed, one request every ` +
         `${this.config.refresh_minutes} min each`,
     );
+    for (const id of this.failedAt.keys()) {
+      if (!this.towns.some((town) => town.id === id)) {
+        this.failedAt.delete(id);
+      }
+    }
     await this.store.keepOnly(this.towns.map((town) => town.id));
     await this.gladys.publishDiscoveredDevices(this.devices());
     this.schedule();
@@ -224,7 +230,6 @@ export class MetServiceApp {
     return this.towns.find((town) => deviceIds(this.gladys, town).device === externalId) ?? null;
   }
 
-  /** A town is due when its last request is one period old (30 s of slack for the tick). */
   /**
    * A town is due when its last forecast is one period old (30 s of slack for
    * the tick) or from another New Zealand day (tomorrow's values would be
@@ -388,8 +393,9 @@ export class MetServiceApp {
       );
       // Recorded once fired: a failed event is tried again at the next tick.
       await this.store.setRainSeen(town.id, true);
+      this.issues.ok('rain-trigger', 'The "Rain expected" trigger can be fired again');
     } catch (err) {
-      logger.warn(`Cannot fire the "Rain expected" trigger (${err.message})`);
+      this.issues.fail('rain-trigger', `Cannot fire the "Rain expected" trigger (${err.message})`);
     }
   }
 

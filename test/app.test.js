@@ -222,3 +222,14 @@ test('a town removed while its request runs is not written back', async () => {
   assert.equal(world.app.store.reading('auckland'), null);
   await world.stop();
 });
+
+test('a new key after a refused one is tried at once', async () => {
+  const world = await createWorld({ routes: { wellington: 401 } });
+  assert.equal(world.gladys.fake.connectionStatus.connected, false);
+  world.api.routes.wellington = document('wellington');
+  await world.app.reconfigure({ api_key: 'a-new-key-456', towns: ['wellington'] });
+  assert.equal(world.api.calls.length, 2);
+  assert.equal(world.api.calls[1].key, 'a-new-key-456');
+  assert.equal(world.gladys.fake.connectionStatus.connected, true);
+  await world.stop();
+});
