@@ -174,7 +174,10 @@ test('scene action: today’s and tomorrow’s forecast as variables, without a 
   assert.equal(outputs.conditions, 'Pluie');
   assert.ok(outputs.min < outputs.max);
   assert.ok(outputs.gust > 50);
-  assert.match(outputs.summary, /^Wellington, demain : pluie, de .* à .* °C, 12\.9 mm de pluie/);
+  assert.match(
+    outputs.summary,
+    /^Wellington, demain : pluie, de \d+,\d à \d+,\d °C, 12,9 mm de pluie, rafales/,
+  );
   assert.equal(world.api.calls.length, 1);
   await world.stop();
 });

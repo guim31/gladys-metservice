@@ -272,26 +272,34 @@ export const REPORT = {
   },
 };
 
-// The text output of the "Get the forecast" scene action.
+// The text output of the "Get the forecast" scene action. Numbers follow the
+// language (13,8 in French, German and Spanish).
+const LOCALES = { en: 'en-NZ', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
+const number = (value, language) => value.toLocaleString(LOCALES[language]);
+
 export const SUMMARY = {
   en: (town, dayLabel, s, conditions, gust) =>
-    `${town}, ${dayLabel.toLowerCase()}: ${conditions.toLowerCase()}, ${s.min} to ${s.max} °C` +
-    (s.rain > 0 ? `, ${s.rain} mm of rain` : '') +
+    `${town}, ${dayLabel.toLowerCase()}: ${conditions.toLowerCase()}, ` +
+    `${number(s.min, 'en')} to ${number(s.max, 'en')} °C` +
+    (s.rain > 0 ? `, ${number(s.rain, 'en')} mm of rain` : '') +
     (gust ? `, gusts up to ${gust} km/h` : '') +
     '.',
   fr: (town, dayLabel, s, conditions, gust) =>
-    `${town}, ${dayLabel.toLowerCase()} : ${conditions.toLowerCase()}, de ${s.min} à ${s.max} °C` +
-    (s.rain > 0 ? `, ${s.rain} mm de pluie` : '') +
+    `${town}, ${dayLabel.toLowerCase()} : ${conditions.toLowerCase()}, ` +
+    `de ${number(s.min, 'fr')} à ${number(s.max, 'fr')} °C` +
+    (s.rain > 0 ? `, ${number(s.rain, 'fr')} mm de pluie` : '') +
     (gust ? `, rafales jusqu’à ${gust} km/h` : '') +
     '.',
   de: (town, dayLabel, s, conditions, gust) =>
-    `${town}, ${dayLabel.toLowerCase()}: ${conditions}, ${s.min} bis ${s.max} °C` +
-    (s.rain > 0 ? `, ${s.rain} mm Regen` : '') +
+    `${town}, ${dayLabel.toLowerCase()}: ${conditions}, ` +
+    `${number(s.min, 'de')} bis ${number(s.max, 'de')} °C` +
+    (s.rain > 0 ? `, ${number(s.rain, 'de')} mm Regen` : '') +
     (gust ? `, Böen bis ${gust} km/h` : '') +
     '.',
   es: (town, dayLabel, s, conditions, gust) =>
-    `${town}, ${dayLabel.toLowerCase()}: ${conditions.toLowerCase()}, de ${s.min} a ${s.max} °C` +
-    (s.rain > 0 ? `, ${s.rain} mm de lluvia` : '') +
+    `${town}, ${dayLabel.toLowerCase()}: ${conditions.toLowerCase()}, ` +
+    `de ${number(s.min, 'es')} a ${number(s.max, 'es')} °C` +
+    (s.rain > 0 ? `, ${number(s.rain, 'es')} mm de lluvia` : '') +
     (gust ? `, rachas de hasta ${gust} km/h` : '') +
     '.',
 };
