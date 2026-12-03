@@ -86,3 +86,23 @@ test('a restart neither requests again nor repeats the trigger', async (t) => {
   assert.equal(again.gladys.fake.sceneEvents.length, 0);
   assert.ok(lastState(again, 'wellington', 'temperature'), 'values published from /data');
 });
+
+test('a refused key is retried every 15 minutes, not at every tick', async (t) => {
+  const world = await running(t, { routes: { wellington: 401 } });
+  const before = world.api.calls.length;
+  await tick(t, world, 60);
+  const retries = world.api.calls.length - before;
+  assert.ok(retries >= 3 && retries <= 5, `${retries} requests in one hour`);
+});
+
+test('a new New Zealand day asks for the new window, whatever the period', async (t) => {
+  // 23:50 on the 3rd, 6-hour period.
+  const world = await running(t, {
+    start: NOW + 8 * HOUR + 20 * MINUTE,
+    config: { api_key: API_KEY, towns: ['wellington'], refresh_minutes: '360' },
+  });
+  assert.equal(world.api.calls.length, 1);
+  await tick(t, world, 15);
+  assert.equal(world.api.calls.length, 2, 'past midnight');
+  assert.equal(world.api.calls[1].body.time.from, '2026-12-03T11:00:00Z');
+});

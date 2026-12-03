@@ -13,8 +13,10 @@
 // runs, it never spends a request.
 //
 // Errors: a refused key (401) or request (402/403: plan, usage limit) is said
-// once and retried at the normal pace (the user may fix it in the console
-// without touching the configuration); a 429 stops every request for one hour.
+// once; a failed town is tried again after RETRY_MS (15 min) or its period if
+// shorter (the user may fix the key in the console without touching the
+// configuration); a 429 stops every request for one hour. A new New Zealand
+// day also makes a town due: tomorrow's values need the new window.
 // -----------------------------------------------------------------------------
 
 import { createLogger } from '@gladysassistant/integration-sdk';
@@ -29,7 +31,7 @@ import { buildDevice, buildStates, deviceIds } from './device.js';
 import { MESSAGES, REPORT, SUMMARY, TEXT, allLanguages, conditionsLabel } from './i18n.js';
 import { createIssueLog } from './issues.js';
 import { VARIABLES, fetchForecast } from './metocean.js';
-import { currentValues, daySummary, requestWindow, toModel } from './model.js';
+import { currentValues, daySummary, localDay, requestWindow, toModel } from './model.js';
 import { RAIN_TRIGGER_KEY, rainEventData, rainTransition } from './rain.js';
 import { Store } from './store.js';
 import {
@@ -47,6 +49,8 @@ export const TICK_MS = 60_000;
 // "no recent value" (it does past 48 h).
 export const STATE_HEARTBEAT_MS = 12 * 60 * 60 * 1000;
 export const RATE_LIMIT_PAUSE_MS = 60 * 60 * 1000;
+// After a failed request, a town is tried again after this (or its period, if shorter).
+export const RETRY_MS = 15 * 60 * 1000;
 export const TEST_ACTION_KEY = 'test_connection';
 export const FORECAST_ACTION_KEY = 'metservice_get_forecast';
 
@@ -83,6 +87,7 @@ export class MetServiceApp {
     this.resolved = { towns: [], unknown: [], dropped: 0 };
     this.issues = createIssueLog(logger);
     this.inFlight = new Map();
+    this.failedAt = new Map();
     this.blockedUntil = 0;
     this.keyRefused = false;
     this.lastStatus = null;
@@ -220,9 +225,23 @@ export class MetServiceApp {
   }
 
   /** A town is due when its last request is one period old (30 s of slack for the tick). */
+  /**
+   * A town is due when its last forecast is one period old (30 s of slack for
+   * the tick) or from another New Zealand day (tomorrow's values would be
+   * missing), but not before RETRY_MS after a failed request.
+   */
   isDue(town) {
+    const now = this.now();
+    const failedAt = this.failedAt.get(town.id);
+    if (failedAt !== undefined && now - failedAt < Math.min(RETRY_MS, this.periodMs()) - 30_000) {
+      return false;
+    }
     const reading = this.store.reading(town.id);
-    return !reading || this.now() - reading.fetchedAt >= this.periodMs() - 30_000;
+    return (
+      !reading ||
+      now - reading.fetchedAt >= this.periodMs() - 30_000 ||
+      localDay(reading.fetchedAt) !== localDay(now)
+    );
   }
 
   /**
@@ -279,6 +298,7 @@ export class MetServiceApp {
         fetch: this.fetch,
       });
     } catch (err) {
+      this.failedAt.set(town.id, this.now());
       await this.onFetchError(town, err);
       throw err;
     }
@@ -289,6 +309,11 @@ export class MetServiceApp {
       this.issues.ok('units', 'Every MetService unit is known again');
     }
     await this.onFetchSuccess(town);
+    this.failedAt.delete(town.id);
+    if (!this.towns.includes(town)) {
+      // Removed from the configuration while the request ran.
+      return model;
+    }
     await this.store.setReading(town.id, model);
     if (this.createdIds().has(deviceIds(this.gladys, town).device)) {
       await this.publishTown(town, model);
@@ -344,10 +369,10 @@ export class MetServiceApp {
     const previous = this.store.rainSeen(town.id);
     const now = this.now();
     const { expected, event } = rainTransition(previous, model, now);
-    if (previous !== expected) {
-      await this.store.setRainSeen(town.id, expected);
-    }
     if (!event) {
+      if (previous !== expected) {
+        await this.store.setRainSeen(town.id, expected);
+      }
       return;
     }
     logger.info(`${town.label}: rain expected within the next hours`);
@@ -361,6 +386,8 @@ export class MetServiceApp {
           now,
         }),
       );
+      // Recorded once fired: a failed event is tried again at the next tick.
+      await this.store.setRainSeen(town.id, true);
     } catch (err) {
       logger.warn(`Cannot fire the "Rain expected" trigger (${err.message})`);
     }
@@ -450,6 +477,9 @@ export class MetServiceApp {
     logger.info('Connection test requested');
     if (!isConfigured(this.config)) {
       throw new ActionFailure(MESSAGES.notConfigured);
+    }
+    if (this.blocked()) {
+      throw new ActionFailure(MESSAGES.rateLimit);
     }
     const [town] = this.towns;
     if (!town) {

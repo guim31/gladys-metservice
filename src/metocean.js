@@ -53,7 +53,7 @@ export function buildRequest(town, from, to) {
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 /** A short, key-free reason from an error body (`["401 Unauthorized"]`, `{"message": ...}`). */
-function reason(body) {
+function reason(body, apiKey) {
   let text = body;
   try {
     const parsed = JSON.parse(body);
@@ -61,7 +61,8 @@ function reason(body) {
   } catch {
     // not JSON: keep the text
   }
-  return String(text).replace(/\s+/g, ' ').trim().slice(0, 120);
+  const clean = String(text).replace(/\s+/g, ' ').trim();
+  return (apiKey ? clean.replaceAll(apiKey, '***') : clean).slice(0, 120);
 }
 
 /**
@@ -106,7 +107,7 @@ export async function fetchForecast({
     const body = await response.text().catch(() => '');
     const status = response.status;
     if (status === 401) {
-      throw new MetOceanError('invalid_key', `the API key was refused (${reason(body)})`);
+      throw new MetOceanError('invalid_key', `the API key was refused (${reason(body, apiKey)})`);
     }
     if (status === 402 || status === 403) {
       throw new MetOceanError('forbidden', `the API key may not ask this (HTTP ${status})`);
@@ -117,7 +118,7 @@ export async function fetchForecast({
     if (status >= 400 && status < 500) {
       throw new MetOceanError(
         'request',
-        `the request was refused (HTTP ${status}: ${reason(body)})`,
+        `the request was refused (HTTP ${status}: ${reason(body, apiKey)})`,
       );
     }
     throw new MetOceanError('http', `MetService answered HTTP ${status}`);

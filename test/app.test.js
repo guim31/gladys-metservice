@@ -199,3 +199,26 @@ test('scene action: an unknown device or a missing forecast fails in red', async
   assert.match(ack.error.en, /No MetService forecast/);
   await world.stop();
 });
+
+test('the connection test respects the one-hour pause after a 429', async () => {
+  const world = await createWorld({ routes: { wellington: 429 } });
+  const ack = await world.gladys.fake.action('test_connection', {});
+  assert.equal(ack.success, false);
+  assert.match(ack.error.en, /Too many/);
+  assert.equal(world.api.calls.length, 1);
+  await world.stop();
+});
+
+test('a town removed while its request runs is not written back', async () => {
+  const world = await createWorld({ config: { api_key: API_KEY, towns: ['auckland'] } });
+  const auckland = world.app.towns[0];
+  const run = world.app.refreshTown(auckland);
+  await world.gladys.fake.configUpdated?.({ api_key: API_KEY, towns: ['wellington'] });
+  if (!world.gladys.fake.configUpdated) {
+    await world.app.reconfigure({ api_key: API_KEY, towns: ['wellington'] });
+  }
+  await run;
+  await world.app.store.flush();
+  assert.equal(world.app.store.reading('auckland'), null);
+  await world.stop();
+});

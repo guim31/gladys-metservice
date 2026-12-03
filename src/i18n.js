@@ -240,64 +240,67 @@ export const MESSAGES = {
   },
 };
 
+// Numbers follow the language (13,8 in French, German and Spanish).
+const LOCALES = { en: 'en-NZ', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
+const number = (value, language) => value.toLocaleString(LOCALES[language]);
+// ", partly cloudy": nothing when the conditions are unknown.
+const segment = (text) => (text ? `${text}, ` : '');
+
 // Messages built from values, one function per language.
 export const REPORT = {
   en: {
     ok: (town, temperature, conditions) =>
-      `Key accepted. ${town} now: ${temperature} °C, ${conditions.toLowerCase()}.`,
+      `Key accepted. ${town} now: ${number(temperature, 'en')} °C, ${conditions.toLowerCase()}.`,
     pace: (minutes, count, units) =>
       `${count} town(s), one request every ${minutes} min each: about ${units} API units a month.`,
     dropped: (count) => `${count} town(s) over the limit of 5 ignored.`,
   },
   fr: {
     ok: (town, temperature, conditions) =>
-      `Clé acceptée. ${town} en ce moment : ${temperature} °C, ${conditions.toLowerCase()}.`,
+      `Clé acceptée. ${town} en ce moment : ${number(temperature, 'fr')} °C, ${conditions.toLowerCase()}.`,
     pace: (minutes, count, units) =>
       `${count} ville(s), une requête toutes les ${minutes} min chacune : environ ${units} unités d’API par mois.`,
     dropped: (count) => `${count} ville(s) au-delà de la limite de 5 ignorée(s).`,
   },
   de: {
     ok: (town, temperature, conditions) =>
-      `Schlüssel akzeptiert. ${town} jetzt: ${temperature} °C, ${conditions}.`,
+      `Schlüssel akzeptiert. ${town} jetzt: ${number(temperature, 'de')} °C, ${conditions}.`,
     pace: (minutes, count, units) =>
       `${count} Ort(e), je eine Anfrage alle ${minutes} Min.: etwa ${units} API-Einheiten im Monat.`,
     dropped: (count) => `${count} Ort(e) über dem Limit von 5 ignoriert.`,
   },
   es: {
     ok: (town, temperature, conditions) =>
-      `Clave aceptada. ${town} ahora: ${temperature} °C, ${conditions.toLowerCase()}.`,
+      `Clave aceptada. ${town} ahora: ${number(temperature, 'es')} °C, ${conditions.toLowerCase()}.`,
     pace: (minutes, count, units) =>
       `${count} ciudad(es), una solicitud cada ${minutes} min cada una: unas ${units} unidades de API al mes.`,
     dropped: (count) => `${count} ciudad(es) por encima del límite de 5 ignorada(s).`,
   },
 };
 
-// The text output of the "Get the forecast" scene action. Numbers follow the
-// language (13,8 in French, German and Spanish).
-const LOCALES = { en: 'en-NZ', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
-const number = (value, language) => value.toLocaleString(LOCALES[language]);
+// The text output of the "Get the forecast" scene action.
 
 export const SUMMARY = {
   en: (town, dayLabel, s, conditions, gust) =>
-    `${town}, ${dayLabel.toLowerCase()}: ${conditions.toLowerCase()}, ` +
+    `${town}, ${dayLabel.toLowerCase()}: ${segment(conditions.toLowerCase())}` +
     `${number(s.min, 'en')} to ${number(s.max, 'en')} °C` +
     (s.rain > 0 ? `, ${number(s.rain, 'en')} mm of rain` : '') +
     (gust ? `, gusts up to ${gust} km/h` : '') +
     '.',
   fr: (town, dayLabel, s, conditions, gust) =>
-    `${town}, ${dayLabel.toLowerCase()} : ${conditions.toLowerCase()}, ` +
+    `${town}, ${dayLabel.toLowerCase()} : ${segment(conditions.toLowerCase())}` +
     `de ${number(s.min, 'fr')} à ${number(s.max, 'fr')} °C` +
     (s.rain > 0 ? `, ${number(s.rain, 'fr')} mm de pluie` : '') +
     (gust ? `, rafales jusqu’à ${gust} km/h` : '') +
     '.',
   de: (town, dayLabel, s, conditions, gust) =>
-    `${town}, ${dayLabel.toLowerCase()}: ${conditions}, ` +
+    `${town}, ${dayLabel.toLowerCase()}: ${segment(conditions)}` +
     `${number(s.min, 'de')} bis ${number(s.max, 'de')} °C` +
     (s.rain > 0 ? `, ${number(s.rain, 'de')} mm Regen` : '') +
     (gust ? `, Böen bis ${gust} km/h` : '') +
     '.',
   es: (town, dayLabel, s, conditions, gust) =>
-    `${town}, ${dayLabel.toLowerCase()}: ${conditions.toLowerCase()}, ` +
+    `${town}, ${dayLabel.toLowerCase()}: ${segment(conditions.toLowerCase())}` +
     `de ${number(s.min, 'es')} a ${number(s.max, 'es')} °C` +
     (s.rain > 0 ? `, ${number(s.rain, 'es')} mm de lluvia` : '') +
     (gust ? `, rachas de hasta ${gust} km/h` : '') +
