@@ -1,177 +1,883 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "MetService",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Official New Zealand weather by MetService: hourly forecast per town, today and tomorrow.",
+    "fr": "Météo officielle néo-zélandaise par MetService : prévisions horaires par ville, jour et lendemain.",
+    "de": "Offizielles Wetter Neuseelands von MetService: stündliche Vorhersage je Ort, heute und morgen.",
+    "es": "Tiempo oficial de Nueva Zelanda por MetService: previsión horaria por ciudad, hoy y mañana."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-metservice:1.0.0",
+  "gladys_version": ">=5.3.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-metservice/main/cover.png",
+  "categories": ["environment"],
+  "countries": ["NZ"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The forecasts come from the MetService Point Forecast API (MetOcean, a MetService company). Create an account on console.metoceanapi.com and copy your API key: the free plan is for non-commercial use and includes a monthly amount of API units. Each request costs 8 units per town. Not affiliated with MetService.",
+        "fr": "Les prévisions viennent de l’API MetService Point Forecast (MetOcean, filiale de MetService). Créez un compte sur console.metoceanapi.com et copiez votre clé d’API : l’offre gratuite est réservée à un usage non commercial et inclut un volume mensuel d’unités d’API. Chaque requête coûte 8 unités par ville. Sans lien avec MetService.",
+        "de": "Die Vorhersagen kommen von der MetService Point Forecast API (MetOcean, ein Unternehmen von MetService). Lege ein Konto auf console.metoceanapi.com an und kopiere deinen API-Schlüssel: Der kostenlose Tarif ist für nicht kommerzielle Nutzung und enthält monatlich eine Menge API-Einheiten. Jede Anfrage kostet 8 Einheiten pro Ort. Keine Verbindung zu MetService.",
+        "es": "Las previsiones proceden de la API MetService Point Forecast (MetOcean, filial de MetService). Cree una cuenta en console.metoceanapi.com y copie su clave de API: el plan gratuito es para uso no comercial e incluye una cantidad mensual de unidades de API. Cada solicitud cuesta 8 unidades por ciudad. Sin relación con MetService."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://console.metoceanapi.com/",
+          "label": {
+            "en": "Get an API key",
+            "fr": "Obtenir une clé d’API",
+            "de": "API-Schlüssel holen",
+            "es": "Obtener una clave de API"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "api_key",
+      "type": "secret",
+      "label": {
+        "en": "Point Forecast API key",
+        "fr": "Clé de l’API Point Forecast",
+        "de": "Point-Forecast-API-Schlüssel",
+        "es": "Clave de la API Point Forecast"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "The key shown in \"Usage & keys\" of console.metoceanapi.com.",
+        "fr": "La clé affichée dans « Usage & keys » de console.metoceanapi.com.",
+        "de": "Der Schlüssel unter „Usage & keys“ auf console.metoceanapi.com.",
+        "es": "La clave que aparece en «Usage & keys» de console.metoceanapi.com."
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "towns",
+      "type": "multi_select",
+      "label": {
+        "en": "Towns",
+        "fr": "Villes",
+        "de": "Orte",
+        "es": "Ciudades"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
+      "description": {
+        "en": "The MetService towns and cities to follow, five at most: one device each.",
+        "fr": "Les villes MetService à suivre, cinq au plus : un appareil par ville.",
+        "de": "Die MetService-Orte, die du verfolgen willst, höchstens fünf: je ein Gerät.",
+        "es": "Las ciudades MetService que seguir, cinco como máximo: un dispositivo por ciudad."
+      },
       "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
+      "default": ["wellington"],
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "kaitaia",
+          "label": {
+            "en": "Kaitaia",
+            "fr": "Kaitaia",
+            "de": "Kaitaia",
+            "es": "Kaitaia"
+          }
+        },
+        {
+          "value": "whangarei",
+          "label": {
+            "en": "Whangārei",
+            "fr": "Whangārei",
+            "de": "Whangārei",
+            "es": "Whangārei"
+          }
+        },
+        {
+          "value": "dargaville",
+          "label": {
+            "en": "Dargaville",
+            "fr": "Dargaville",
+            "de": "Dargaville",
+            "es": "Dargaville"
+          }
+        },
+        {
+          "value": "auckland",
+          "label": {
+            "en": "Auckland",
+            "fr": "Auckland",
+            "de": "Auckland",
+            "es": "Auckland"
+          }
+        },
+        {
+          "value": "thames",
+          "label": {
+            "en": "Thames",
+            "fr": "Thames",
+            "de": "Thames",
+            "es": "Thames"
+          }
+        },
+        {
+          "value": "hamilton",
+          "label": {
+            "en": "Hamilton",
+            "fr": "Hamilton",
+            "de": "Hamilton",
+            "es": "Hamilton"
+          }
+        },
+        {
+          "value": "tauranga",
+          "label": {
+            "en": "Tauranga",
+            "fr": "Tauranga",
+            "de": "Tauranga",
+            "es": "Tauranga"
+          }
+        },
+        {
+          "value": "whakatane",
+          "label": {
+            "en": "Whakatāne",
+            "fr": "Whakatāne",
+            "de": "Whakatāne",
+            "es": "Whakatāne"
+          }
+        },
+        {
+          "value": "rotorua",
+          "label": {
+            "en": "Rotorua",
+            "fr": "Rotorua",
+            "de": "Rotorua",
+            "es": "Rotorua"
+          }
+        },
+        {
+          "value": "tokoroa",
+          "label": {
+            "en": "Tokoroa",
+            "fr": "Tokoroa",
+            "de": "Tokoroa",
+            "es": "Tokoroa"
+          }
+        },
+        {
+          "value": "te-kuiti",
+          "label": {
+            "en": "Te Kūiti",
+            "fr": "Te Kūiti",
+            "de": "Te Kūiti",
+            "es": "Te Kūiti"
+          }
+        },
+        {
+          "value": "taupo",
+          "label": {
+            "en": "Taupō",
+            "fr": "Taupō",
+            "de": "Taupō",
+            "es": "Taupō"
+          }
+        },
+        {
+          "value": "taumarunui",
+          "label": {
+            "en": "Taumarunui",
+            "fr": "Taumarunui",
+            "de": "Taumarunui",
+            "es": "Taumarunui"
+          }
+        },
+        {
+          "value": "gisborne",
+          "label": {
+            "en": "Gisborne",
+            "fr": "Gisborne",
+            "de": "Gisborne",
+            "es": "Gisborne"
+          }
+        },
+        {
+          "value": "wairoa",
+          "label": {
+            "en": "Wairoa",
+            "fr": "Wairoa",
+            "de": "Wairoa",
+            "es": "Wairoa"
+          }
+        },
+        {
+          "value": "new-plymouth",
+          "label": {
+            "en": "New Plymouth",
+            "fr": "New Plymouth",
+            "de": "New Plymouth",
+            "es": "New Plymouth"
+          }
+        },
+        {
+          "value": "hawera",
+          "label": {
+            "en": "Hāwera",
+            "fr": "Hāwera",
+            "de": "Hāwera",
+            "es": "Hāwera"
+          }
+        },
+        {
+          "value": "napier",
+          "label": {
+            "en": "Napier",
+            "fr": "Napier",
+            "de": "Napier",
+            "es": "Napier"
+          }
+        },
+        {
+          "value": "hastings",
+          "label": {
+            "en": "Hastings",
+            "fr": "Hastings",
+            "de": "Hastings",
+            "es": "Hastings"
+          }
+        },
+        {
+          "value": "whanganui",
+          "label": {
+            "en": "Whanganui",
+            "fr": "Whanganui",
+            "de": "Whanganui",
+            "es": "Whanganui"
+          }
+        },
+        {
+          "value": "dannevirke",
+          "label": {
+            "en": "Dannevirke",
+            "fr": "Dannevirke",
+            "de": "Dannevirke",
+            "es": "Dannevirke"
+          }
+        },
+        {
+          "value": "palmerston-north",
+          "label": {
+            "en": "Palmerston North",
+            "fr": "Palmerston North",
+            "de": "Palmerston North",
+            "es": "Palmerston North"
+          }
+        },
+        {
+          "value": "levin",
+          "label": {
+            "en": "Levin",
+            "fr": "Levin",
+            "de": "Levin",
+            "es": "Levin"
+          }
+        },
+        {
+          "value": "paraparaumu",
+          "label": {
+            "en": "Paraparaumu",
+            "fr": "Paraparaumu",
+            "de": "Paraparaumu",
+            "es": "Paraparaumu"
+          }
+        },
+        {
+          "value": "masterton",
+          "label": {
+            "en": "Masterton",
+            "fr": "Masterton",
+            "de": "Masterton",
+            "es": "Masterton"
+          }
+        },
+        {
+          "value": "wellington",
+          "label": {
+            "en": "Wellington",
+            "fr": "Wellington",
+            "de": "Wellington",
+            "es": "Wellington"
+          }
+        },
+        {
+          "value": "nelson",
+          "label": {
+            "en": "Nelson",
+            "fr": "Nelson",
+            "de": "Nelson",
+            "es": "Nelson"
+          }
+        },
+        {
+          "value": "blenheim",
+          "label": {
+            "en": "Blenheim",
+            "fr": "Blenheim",
+            "de": "Blenheim",
+            "es": "Blenheim"
+          }
+        },
+        {
+          "value": "westport",
+          "label": {
+            "en": "Westport",
+            "fr": "Westport",
+            "de": "Westport",
+            "es": "Westport"
+          }
+        },
+        {
+          "value": "kaikoura",
+          "label": {
+            "en": "Kaikōura",
+            "fr": "Kaikōura",
+            "de": "Kaikōura",
+            "es": "Kaikōura"
+          }
+        },
+        {
+          "value": "greymouth",
+          "label": {
+            "en": "Greymouth",
+            "fr": "Greymouth",
+            "de": "Greymouth",
+            "es": "Greymouth"
+          }
+        },
+        {
+          "value": "hokitika",
+          "label": {
+            "en": "Hokitika",
+            "fr": "Hokitika",
+            "de": "Hokitika",
+            "es": "Hokitika"
+          }
+        },
+        {
+          "value": "christchurch",
+          "label": {
+            "en": "Christchurch",
+            "fr": "Christchurch",
+            "de": "Christchurch",
+            "es": "Christchurch"
+          }
+        },
+        {
+          "value": "ashburton",
+          "label": {
+            "en": "Ashburton",
+            "fr": "Ashburton",
+            "de": "Ashburton",
+            "es": "Ashburton"
+          }
+        },
+        {
+          "value": "timaru",
+          "label": {
+            "en": "Timaru",
+            "fr": "Timaru",
+            "de": "Timaru",
+            "es": "Timaru"
+          }
+        },
+        {
+          "value": "oamaru",
+          "label": {
+            "en": "Ōamaru",
+            "fr": "Ōamaru",
+            "de": "Ōamaru",
+            "es": "Ōamaru"
+          }
+        },
+        {
+          "value": "wanaka",
+          "label": {
+            "en": "Wānaka",
+            "fr": "Wānaka",
+            "de": "Wānaka",
+            "es": "Wānaka"
+          }
+        },
+        {
+          "value": "queenstown",
+          "label": {
+            "en": "Queenstown",
+            "fr": "Queenstown",
+            "de": "Queenstown",
+            "es": "Queenstown"
+          }
+        },
+        {
+          "value": "alexandra",
+          "label": {
+            "en": "Alexandra",
+            "fr": "Alexandra",
+            "de": "Alexandra",
+            "es": "Alexandra"
+          }
+        },
+        {
+          "value": "te-anau",
+          "label": {
+            "en": "Te Anau",
+            "fr": "Te Anau",
+            "de": "Te Anau",
+            "es": "Te Anau"
+          }
+        },
+        {
+          "value": "dunedin",
+          "label": {
+            "en": "Dunedin",
+            "fr": "Dunedin",
+            "de": "Dunedin",
+            "es": "Dunedin"
+          }
+        },
+        {
+          "value": "gore",
+          "label": {
+            "en": "Gore",
+            "fr": "Gore",
+            "de": "Gore",
+            "es": "Gore"
+          }
+        },
+        {
+          "value": "invercargill",
+          "label": {
+            "en": "Invercargill",
+            "fr": "Invercargill",
+            "de": "Invercargill",
+            "es": "Invercargill"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "refresh_minutes",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Time between two requests per town. Between requests, the hourly forecast already received moves on by itself.",
+        "fr": "Temps entre deux requêtes par ville. Entre deux requêtes, les prévisions horaires déjà reçues avancent d’elles-mêmes.",
+        "de": "Zeit zwischen zwei Anfragen pro Ort. Dazwischen läuft die schon erhaltene Stundenvorhersage von selbst weiter.",
+        "es": "Tiempo entre dos solicitudes por ciudad. Entre solicitudes, la previsión horaria ya recibida avanza por sí sola."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "120",
+      "options": [
+        {
+          "value": "15",
+          "label": {
+            "en": "15 minutes",
+            "fr": "15 minutes",
+            "de": "15 Minuten",
+            "es": "15 minutos"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "30 minutes",
+            "fr": "30 minutes",
+            "de": "30 Minuten",
+            "es": "30 minutos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 hour",
+            "fr": "1 heure",
+            "de": "1 Stunde",
+            "es": "1 hora"
+          }
+        },
+        {
+          "value": "120",
+          "label": {
+            "en": "2 hours",
+            "fr": "2 heures",
+            "de": "2 Stunden",
+            "es": "2 horas"
+          }
+        },
+        {
+          "value": "180",
+          "label": {
+            "en": "3 hours",
+            "fr": "3 heures",
+            "de": "3 Stunden",
+            "es": "3 horas"
+          }
+        },
+        {
+          "value": "360",
+          "label": {
+            "en": "6 hours",
+            "fr": "6 heures",
+            "de": "6 Stunden",
+            "es": "6 horas"
+          }
+        }
+      ]
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the texts",
+        "fr": "Langue des textes",
+        "de": "Sprache der Texte",
+        "es": "Idioma de los textos"
+      },
+      "description": {
+        "en": "Feature names of new devices, conditions and the texts of the scene action.",
+        "fr": "Noms des fonctionnalités des nouveaux appareils, conditions et textes de l’action de scène.",
+        "de": "Funktionsnamen neuer Geräte, Wetterlage und Texte der Szenen-Aktion.",
+        "es": "Nombres de las funciones de los nuevos dispositivos, condiciones y textos de la acción de escena."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "description": {
+        "en": "Requests the first town once (8 API units).",
+        "fr": "Interroge la première ville une fois (8 unités d’API).",
+        "de": "Fragt den ersten Ort einmal ab (8 API-Einheiten).",
+        "es": "Consulta la primera ciudad una vez (8 unidades de API)."
+      },
       "timeout_seconds": 30
-    },
+    }
+  ],
+  "widgets": [
     {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
+      "key": "metservice_forecast",
+      "label": {
+        "en": "MetService forecast",
+        "fr": "Prévisions MetService",
+        "de": "MetService-Vorhersage",
+        "es": "Previsión MetService"
+      },
+      "description": {
+        "en": "Weather now, the coming hours, and today and tomorrow for a New Zealand town.",
+        "fr": "Météo actuelle, heures à venir, aujourd’hui et demain pour une ville néo-zélandaise.",
+        "de": "Aktuelles Wetter, kommende Stunden, heute und morgen für einen Ort in Neuseeland.",
+        "es": "Tiempo actual, próximas horas, hoy y mañana para una ciudad neozelandesa."
+      },
+      "icon": "cloud",
+      "settings": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "MetService town",
+            "fr": "Ville MetService",
+            "de": "MetService-Ort",
+            "es": "Ciudad MetService"
+          },
           "required": true
+        },
+        {
+          "key": "show_hours",
+          "type": "boolean",
+          "label": {
+            "en": "Show the coming hours",
+            "fr": "Afficher les heures à venir",
+            "de": "Kommende Stunden anzeigen",
+            "es": "Mostrar las próximas horas"
+          },
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "show_days",
+          "type": "boolean",
+          "label": {
+            "en": "Show today and tomorrow",
+            "fr": "Afficher aujourd’hui et demain",
+            "de": "Heute und morgen anzeigen",
+            "es": "Mostrar hoy y mañana"
+          },
+          "required": false,
+          "default": true
         }
       ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "metservice_rain_expected",
+      "label": {
+        "en": "Rain expected",
+        "fr": "Pluie attendue",
+        "de": "Regen erwartet",
+        "es": "Lluvia prevista"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "Rain (0.5 mm/h or more) is forecast within the next 3 hours, after a dry forecast.",
+        "fr": "De la pluie (0,5 mm/h ou plus) est prévue dans les 3 prochaines heures, après une prévision sèche.",
+        "de": "Regen (ab 0,5 mm/h) ist in den nächsten 3 Stunden vorhergesagt, nach einer trockenen Vorhersage.",
+        "es": "Se prevé lluvia (0,5 mm/h o más) en las próximas 3 horas, tras una previsión seca."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "MetService town",
+            "fr": "Ville MetService",
+            "de": "MetService-Ort",
+            "es": "Ciudad MetService"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "town",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Town",
+            "fr": "Ville",
+            "de": "Ort",
+            "es": "Ciudad"
+          }
+        },
+        {
+          "key": "starts_at",
+          "type": "string",
+          "label": {
+            "en": "Start (ISO date)",
+            "fr": "Début (date ISO)",
+            "de": "Beginn (ISO-Datum)",
+            "es": "Inicio (fecha ISO)"
+          }
+        },
+        {
+          "key": "minutes",
+          "type": "number",
+          "label": {
+            "en": "Minutes before the rain",
+            "fr": "Minutes avant la pluie",
+            "de": "Minuten bis zum Regen",
+            "es": "Minutos antes de la lluvia"
+          }
+        },
+        {
+          "key": "rate",
+          "type": "number",
+          "label": {
+            "en": "Strongest rate (mm/h)",
+            "fr": "Intensité maximale (mm/h)",
+            "de": "Stärkste Intensität (mm/h)",
+            "es": "Intensidad máxima (mm/h)"
+          }
+        },
+        {
+          "key": "horizon_hours",
+          "type": "number",
+          "label": {
+            "en": "Horizon (hours)",
+            "fr": "Horizon (heures)",
+            "de": "Zeithorizont (Stunden)",
+            "es": "Horizonte (horas)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "metservice_get_forecast",
+      "label": {
+        "en": "Get the MetService forecast",
+        "fr": "Obtenir les prévisions MetService",
+        "de": "MetService-Vorhersage abrufen",
+        "es": "Obtener la previsión MetService"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Today’s or tomorrow’s forecast of a town, as variables for the next actions (a message, a TTS).",
+        "fr": "Les prévisions du jour ou du lendemain d’une ville, en variables pour les actions suivantes (message, synthèse vocale).",
+        "de": "Die Vorhersage für heute oder morgen eines Ortes, als Variablen für die nächsten Aktionen (Nachricht, Sprachausgabe).",
+        "es": "La previsión de hoy o de mañana de una ciudad, como variables para las acciones siguientes (mensaje, voz)."
+      },
+      "timeout_seconds": 10,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "MetService town",
+            "fr": "Ville MetService",
+            "de": "MetService-Ort",
+            "es": "Ciudad MetService"
+          },
           "required": true
+        },
+        {
+          "key": "day",
+          "type": "select",
+          "label": {
+            "en": "Day",
+            "fr": "Jour",
+            "de": "Tag",
+            "es": "Día"
+          },
+          "required": true,
+          "default": "today",
+          "options": [
+            {
+              "value": "today",
+              "label": {
+                "en": "Today",
+                "fr": "Aujourd’hui",
+                "de": "Heute",
+                "es": "Hoy"
+              }
+            },
+            {
+              "value": "tomorrow",
+              "label": {
+                "en": "Tomorrow",
+                "fr": "Demain",
+                "de": "Morgen",
+                "es": "Mañana"
+              }
+            }
+          ]
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "summary",
+          "type": "string",
+          "label": {
+            "en": "Summary sentence",
+            "fr": "Phrase de résumé",
+            "de": "Zusammenfassung",
+            "es": "Frase de resumen"
+          }
+        },
+        {
+          "key": "conditions",
+          "type": "string",
+          "label": {
+            "en": "Conditions",
+            "fr": "Conditions",
+            "de": "Wetterlage",
+            "es": "Condiciones"
+          }
+        },
+        {
+          "key": "min",
+          "type": "number",
+          "label": {
+            "en": "Minimum (°C)",
+            "fr": "Minimale (°C)",
+            "de": "Tiefstwert (°C)",
+            "es": "Mínima (°C)"
+          }
+        },
+        {
+          "key": "max",
+          "type": "number",
+          "label": {
+            "en": "Maximum (°C)",
+            "fr": "Maximale (°C)",
+            "de": "Höchstwert (°C)",
+            "es": "Máxima (°C)"
+          }
+        },
+        {
+          "key": "rain",
+          "type": "number",
+          "label": {
+            "en": "Rain (mm)",
+            "fr": "Pluie (mm)",
+            "de": "Regen (mm)",
+            "es": "Lluvia (mm)"
+          }
+        },
+        {
+          "key": "gust",
+          "type": "number",
+          "label": {
+            "en": "Strongest gust (km/h)",
+            "fr": "Rafale maximale (km/h)",
+            "de": "Stärkste Böe (km/h)",
+            "es": "Racha máxima (km/h)"
+          }
         }
       ]
-    }
-  ],
-  "widgets": [
-    {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
-      },
-      "icon": "activity",
-      "action_timeout_seconds": 15
     }
   ]
 }
