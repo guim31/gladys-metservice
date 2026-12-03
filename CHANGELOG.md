@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 ### Added
 
 - MetService weather for New Zealand towns, through the MetService Point Forecast API (API key,
@@ -26,3 +28,6 @@ the notes of the version's GitHub Release.
   optional block can be hidden.
 - "Test the connection" action, with the monthly API units of the configuration.
 - Texts in English, French, German and Spanish.
+
+[Unreleased]: https://github.com/guim31/gladys-metservice/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-metservice/releases/tag/v1.0.0
