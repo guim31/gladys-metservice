@@ -1,45 +1,76 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// Integration configuration: defaults (mirroring the manifest `config_schema`),
+// normalization, and the towns the user picked.
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+import { townById } from './towns.js';
+
+export const LANGUAGES = ['en', 'fr', 'de', 'es'];
+
+// The refresh intervals offered in the form, in minutes. Every request costs
+// API units (variables × towns), whatever the interval: the hourly forecast
+// kept from the last request moves on by itself between two requests.
+export const REFRESH_MINUTES = [15, 30, 60, 120, 180, 360];
+
+// Each town costs one request per period: five towns at most.
+export const MAX_TOWNS = 5;
+
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  api_key: '',
+  towns: ['wellington'],
+  refresh_minutes: '120',
+  language: 'fr',
 };
 
+/** A multi_select value: an array, or a comma-separated string from an older core. */
+function list(value) {
+  if (Array.isArray(value)) {
+    return value.filter((item) => typeof item === 'string').map((item) => item.trim());
+  }
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item !== '');
+  }
+  return [];
+}
+
 /**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
+ * @param {Record<string, unknown>} [raw] config returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
+  const minutes = Number.parseInt(raw.refresh_minutes ?? DEFAULT_CONFIG.refresh_minutes, 10);
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    api_key: typeof raw.api_key === 'string' ? raw.api_key.trim() : '',
+    towns: raw.towns === undefined || raw.towns === null ? DEFAULT_CONFIG.towns : list(raw.towns),
+    refresh_minutes: REFRESH_MINUTES.includes(minutes)
+      ? minutes
+      : Number(DEFAULT_CONFIG.refresh_minutes),
+    language: LANGUAGES.includes(raw.language) ? raw.language : DEFAULT_CONFIG.language,
+  };
+}
+
+export const isConfigured = (config) => config.api_key !== '';
+
+/**
+ * The towns to follow, without duplicates, MAX_TOWNS at most.
+ * @returns {{ towns: object[], unknown: string[], dropped: number }}
+ */
+export function resolveTowns(config) {
+  const towns = [];
+  const unknown = [];
+  for (const id of new Set(config.towns)) {
+    const town = townById(id);
+    if (town) {
+      towns.push(town);
+    } else {
+      unknown.push(id);
+    }
+  }
+  return {
+    towns: towns.slice(0, MAX_TOWNS),
+    unknown,
+    dropped: Math.max(towns.length - MAX_TOWNS, 0),
   };
 }

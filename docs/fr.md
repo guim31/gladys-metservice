@@ -1,67 +1,158 @@
-# Template de démonstration
+# MetService
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+La météo officielle de la **Nouvelle-Zélande** dans Gladys : les prévisions horaires de
+**MetService** pour les villes que vous suivez, lues par l’**API MetService Point Forecast**
+(exploitée par MetOcean Solutions, filiale de MetService). Pour qui a une maison, un bach ou de la
+famille en Nouvelle-Zélande.
 
-## Ce que vous obtenez
+> **Développée sans compte ni clé d’API : retours bienvenus.** L’intégration suit la documentation
+> de l’API et a été testée contre le service réel pour ce qui ne demande pas de clé (l’adresse, la
+> clé refusée), pas avec une vraie prévision. Dites ce qui marche et ce qui ne marche pas dans les
+> [issues](https://github.com/guim31/gladys-metservice/issues).
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+Cette intégration est sans lien avec MetService et avec MetOcean.
+
+## Présentation
+
+- **Un appareil par ville** : jusqu’à cinq des 43 villes pour lesquelles MetService publie des
+  prévisions locales, de Kaitaia à Invercargill.
+- Chaque appareil affiche, pour l’**heure en cours** : température, température ressentie,
+  humidité, pression atmosphérique, vitesse, rafales et direction du vent, précipitations (mm/h) et
+  conditions (beau temps, partiellement nuageux, pluie…) ; et les **minimales et maximales du jour
+  et du lendemain**.
+- Un **déclencheur de scène** _Pluie attendue_ : de la pluie est prévue dans les 3 prochaines
+  heures.
+- Une **action de scène** _Obtenir les prévisions MetService_ : les prévisions du jour ou du
+  lendemain en variables de scène, prêtes pour un message.
+- Un **widget** _Prévisions MetService_ : valeurs actuelles, heures à venir, aujourd’hui et demain.
+- Lecture seule : rien n’est pilotable.
+
+## Prérequis
+
+- Gladys Assistant **5.3.0** ou plus récent (pays du catalogue ; widgets et cartes de scène depuis
+  la 5.1.0).
+- Une **clé de l’API MetService Point Forecast** : créez un compte sur
+  [console.metoceanapi.com](https://console.metoceanapi.com/), puis copiez la clé depuis _Usage &
+  keys_. L’offre gratuite est réservée à un **usage non commercial** et inclut un volume mensuel
+  d’unités d’API ; vérifiez-le dans la console, et fixez-y une limite d’usage pour que rien ne soit
+  jamais facturé.
+- Un accès à Internet pour Gladys (l’intégration appelle `forecast-v2.metoceanapi.com`).
+
+Pourquoi pas les prévisions du site metservice.com ? Leurs données indiquent qu’elles ne peuvent
+être utilisées « qu’avec l’autorisation explicite de MetService » : l’intégration utilise l’API
+officielle à la place.
 
 ## Configuration
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
+Ouvrez **Intégrations → MetService → Configuration**.
 
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+### Clé d’API
 
-## Actions
+Collez la clé de la console. Elle reste dans la configuration de Gladys : elle n’est jamais écrite
+dans les logs ni sous `/data`.
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+### Villes
 
-## Scènes
+Choisissez les villes à suivre, cinq au plus : chacune devient un appareil dans **Découverte**. Les
+prévisions sont demandées pour le centre de la ville (arrondi à 1 km environ).
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
+### Rafraîchissement et unités d’API
 
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+Chaque requête coûte **8 unités d’API par ville** (8 variables météo), quel que soit le nombre
+d’heures renvoyées. Une requête rapporte les prévisions horaires de minuit aujourd’hui à minuit
+après-demain (heure de Nouvelle-Zélande) ; entre deux requêtes, les valeurs avancent d’elles-mêmes
+chaque heure. Un intervalle long coûte donc peu et perd peu :
 
-## Tableau de bord
+| Intervalle | Unités par mois, par ville |
+| ---------- | -------------------------- |
+| 15 min     | 23 040                     |
+| 30 min     | 11 520                     |
+| 1 heure    | 5 760                      |
+| 2 heures   | 2 880 (par défaut)         |
+| 3 heures   | 1 920                      |
+| 6 heures   | 960                        |
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+Le bouton _Tester la connexion_ affiche l’estimation pour votre configuration. Les modèles de
+prévision derrière l’API sont mis à jour quelques fois par jour : sous une heure, le gain est
+faible.
+
+### Langue
+
+La langue des noms des fonctionnalités des nouveaux appareils (figés à leur création), des
+conditions et des textes de l’action de scène. Français par défaut.
+
+## Appareils
+
+| Fonctionnalité                            | Type                   | Unité |
+| ----------------------------------------- | ---------------------- | ----- |
+| Température                               | température            | °C    |
+| Température ressentie                     | température            | °C    |
+| Humidité                                  | humidité               | %     |
+| Pression atmosphérique (niveau de la mer) | pression               | hPa   |
+| Vitesse du vent, rafales                  | vitesse                | km/h  |
+| Direction du vent (d’où il vient)         | angle                  | °     |
+| Précipitations                            | précipitations         | mm/h  |
+| Conditions                                | texte                  |       |
+| Minimale / maximale du jour               | température (min, max) | °C    |
+| Minimale / maximale de demain             | température (min, max) | °C    |
+
+Toutes les valeurs sont des prévisions du modèle pour l’heure en cours, pas des relevés de
+station. La température ressentie est la température apparente (Steadman), calculée à partir de
+la température, de l’humidité et du vent. Les conditions viennent de l’intensité des
+précipitations et de la couverture nuageuse.
+
+## Widget
+
+Ajoutez le widget **Prévisions MetService** à un tableau de bord et choisissez une ville. Il
+affiche les conditions, la température, le ressenti, le vent et la pluie, puis les heures à venir
+(toutes les 3 heures) et aujourd’hui et demain (min / max, pluie, plus forte rafale). Chacun des
+deux derniers blocs peut être masqué dans les réglages du widget. Afficher le widget ne coûte
+aucune requête.
+
+## Déclencheur de scène
+
+**Pluie attendue** se déclenche une fois quand les prévisions commencent à montrer de la pluie
+(0,5 mm/h ou plus) dans les 3 prochaines heures, après une prévision sèche ; il ne se redéclenche
+qu’après une période sèche. Filtre : la ville. Variables : `town`, `starts_at` (date ISO),
+`minutes` (avant la pluie), `rate` (intensité maximale, mm/h), `horizon_hours`. Il est évalué
+chaque minute sur les prévisions déjà reçues.
+
+## Action de scène
+
+**Obtenir les prévisions MetService** (ville, aujourd’hui ou demain) renvoie, pour les actions
+suivantes : `summary` (une phrase prête, dans la langue configurée), `conditions`, `min`, `max`
+(°C), `rain` (mm sur la journée) et `gust` (km/h). Elle lit les prévisions déjà reçues : aucune
+requête. Exemple : chaque matin à 7 h, _Obtenir les prévisions MetService_ pour aujourd’hui, puis
+envoyer `summary` sur Telegram.
+
+## Exemples de scènes
+
+- _Pluie attendue_ à Auckland → notifier « Pluie dans {{minutes}} min : rentrez le linge ».
+- Chaque soir, _Obtenir les prévisions MetService_ pour demain → si `min` est sous 3, notifier un
+  risque de gel.
+- Quand les _Rafales_ dépassent 90 km/h → replier le store.
 
 ## Dépannage
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+- **« MetService a refusé la clé d’API »** : vérifiez la clé dans la console (sans espace), et
+  qu’elle est active.
+- **« MetService a refusé la requête »** (HTTP 402/403) : l’offre de la clé, ou sa limite d’usage,
+  ne le permet pas ; vérifiez _Usage & keys_ dans la console.
+- **« Trop de requêtes MetService »** (HTTP 429) : toutes les requêtes s’arrêtent pendant une
+  heure.
+- **« MetService ne répond pas »** : les prévisions reprennent dès son retour ; en attendant, les
+  valeurs déjà reçues continuent d’avancer, jusqu’à minuit après-demain.
+- Aucune valeur sur un appareil : ajoutez-le d’abord dans **Découverte** ; les valeurs arrivent
+  aussitôt.
+- Logs : **Intégrations → MetService → Logs** ; `LOG_LEVEL=debug` montre chaque requête.
+
+## Limites
+
+- Des prévisions seulement : l’intégration ne lit pas les relevés des stations météo de MetService.
+- Pas d’alertes météo de MetService : l’API Point Forecast ne les fournit pas.
+- Les conditions sont calculées à partir de la pluie et de la couverture nuageuse : ni orage, ni
+  brouillard, ni grêle.
+- 43 villes, cinq au plus : pas de coordonnées libres.
+- Développée sans clé d’API (voir plus haut) : les unités de chaque variable sont converties
+  d’après ce que l’API indique dans sa réponse ; une unité inconnue est ignorée et notée dans les
+  logs, jamais publiée de travers.

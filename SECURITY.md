@@ -30,6 +30,15 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- the **MetService Point Forecast API key**, kept in the Gladys configuration (a `secret` field),
+  sent only in the `x-api-key` header of HTTPS requests to `forecast-v2.metoceanapi.com`, never
+  written in the logs nor under `/data`;
+- under `/data`, the last hourly forecast of each followed town and whether rain was already
+  announced: public weather data, no personal data;
+- network: outgoing HTTPS to `forecast-v2.metoceanapi.com` only; no listening port.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the MetService / MetOcean services.

@@ -1,61 +1,143 @@
-# Demo Devices Template
+# MetService
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+The official weather of **New Zealand** in Gladys: the hourly forecast of **MetService** for the
+towns you follow, read through the **MetService Point Forecast API** (run by MetOcean Solutions, a
+MetService company). For anyone with a home, a bach or family in New Zealand.
 
-## What you get
+> **Developed without an API key: feedback welcome.** The integration follows the API
+> documentation and was tested against the live service for what needs no key (the endpoint, the
+> refused key), not with a real forecast. Please report what works and what does not in the
+> [issues](https://github.com/guim31/gladys-metservice/issues).
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+This integration is not affiliated with MetService nor with MetOcean.
+
+## Presentation
+
+- **One device per town**: up to five of the 43 towns and cities MetService publishes a local
+  forecast for, from Kaitaia to Invercargill.
+- Each device shows, for the **hour in progress**: temperature, feels-like temperature, humidity,
+  air pressure, wind speed, gusts and direction, precipitation (mm/h) and the conditions (fine,
+  partly cloudy, rain…); and the **minimum and maximum of today and tomorrow**.
+- A **scene trigger** _Rain expected_: rain is forecast within the next 3 hours.
+- A **scene action** _Get the MetService forecast_: today's or tomorrow's forecast as scene
+  variables, ready for a message.
+- A **dashboard widget** _MetService forecast_: live values, the coming hours, today and tomorrow.
+- Read-only: nothing can be controlled.
+
+## Prerequisites
+
+- Gladys Assistant **5.3.0** or later (catalog countries; widgets and scene cards since 5.1.0).
+- A **MetService Point Forecast API key**: create an account on
+  [console.metoceanapi.com](https://console.metoceanapi.com/), then copy the key from _Usage &
+  keys_. The free plan is for **non-commercial use** and includes a monthly amount of API units;
+  check it in the console, and set a usage limit there so that nothing is ever charged.
+- Internet access for Gladys (the integration calls `forecast-v2.metoceanapi.com`).
+
+Why not the forecasts of the metservice.com website? Their data says it "may only be used with
+explicit permission from MetService": the integration uses the official API instead.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+Open **Integrations → MetService → Configuration**.
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+### API key
 
-## Actions
+Paste the key of the console. It stays in the Gladys configuration: it is never written in the
+logs nor under `/data`.
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+### Towns
 
-## Scenes
+Pick the towns to follow, five at most: each one becomes a device in **Discovery**. The forecast is
+asked for the centre of the town (rounded to about 1 km).
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+### Refresh and API units
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+Each request costs **8 API units per town** (8 weather variables), whatever the number of hours it
+returns. One request brings the hourly forecast from midnight today to midnight after tomorrow
+(New Zealand time); between two requests, the values move on by themselves every hour. So a long
+interval costs little and loses little:
 
-## Dashboard
+| Interval | Units a month, per town |
+| -------- | ----------------------- |
+| 15 min   | 23,040                  |
+| 30 min   | 11,520                  |
+| 1 hour   | 5,760                   |
+| 2 hours  | 2,880 (default)         |
+| 3 hours  | 1,920                   |
+| 6 hours  | 960                     |
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+The _Test the connection_ button shows the estimate for your configuration. The forecast models
+behind the API are updated a few times a day: below one hour, the gain is small.
+
+### Language
+
+The language of the feature names of new devices (fixed at their creation), of the conditions and
+of the scene action texts. French by default.
+
+## Devices
+
+| Feature                              | Type                   | Unit |
+| ------------------------------------ | ---------------------- | ---- |
+| Temperature                          | temperature            | °C   |
+| Feels like                           | temperature            | °C   |
+| Humidity                             | humidity               | %    |
+| Air pressure (sea level)             | pressure               | hPa  |
+| Wind speed, wind gusts               | speed                  | km/h |
+| Wind direction (where it comes from) | angle                  | °    |
+| Precipitation                        | precipitation          | mm/h |
+| Conditions                           | text                   |      |
+| Today minimum / maximum              | temperature (min, max) | °C   |
+| Tomorrow minimum / maximum           | temperature (min, max) | °C   |
+
+All values are forecasts of the model for the hour in progress, not station observations. The
+feels-like temperature is the apparent temperature (Steadman), from temperature, humidity and wind.
+The conditions come from the precipitation rate and the cloud cover.
+
+## Widget
+
+Add the **MetService forecast** widget to a dashboard and pick a town. It shows the conditions, the
+temperature, the feels-like temperature, the wind and the rain, then the coming hours (every
+3 hours) and today and tomorrow (min / max, rain, strongest gust). Each of the last two blocks can
+be hidden in the widget settings. Showing the widget never spends a request.
+
+## Scene trigger
+
+**Rain expected** fires once when the forecast starts showing rain (0.5 mm/h or more) within the
+next 3 hours, after a dry forecast; it fires again only after a dry spell. Filter: the town.
+Variables: `town`, `starts_at` (ISO date), `minutes` (before the rain), `rate` (strongest rate,
+mm/h), `horizon_hours`. It is evaluated every minute on the forecast already received.
+
+## Scene action
+
+**Get the MetService forecast** (town, today or tomorrow) returns, for the following actions:
+`summary` (a ready sentence, in the configured language), `conditions`, `min`, `max` (°C), `rain`
+(mm over the day) and `gust` (km/h). It reads the forecast already received: no request. Example:
+every morning at 7:00, _Get the MetService forecast_ for today, then send `summary` on Telegram.
+
+## Scene examples
+
+- _Rain expected_ in Auckland → notify "Rain in {{minutes}} min: bring the washing in".
+- Every evening, _Get the MetService forecast_ for tomorrow → if `min` is below 3, notify a frost
+  risk.
+- When _Wind gusts_ exceed 90 km/h → close the awning.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **"MetService refused the API key"**: check the key in the console (no space), and that it is
+  active.
+- **"MetService refused the request"** (HTTP 402/403): the plan of the key, or its usage limit,
+  does not allow it; check _Usage & keys_ in the console.
+- **"Too many MetService requests"** (HTTP 429): every request stops for one hour.
+- **"MetService does not answer"**: the forecasts resume as soon as it does; the values already
+  received keep moving on in the meantime, up to midnight after tomorrow.
+- No value on a device: add it in **Discovery** first; the values arrive right away.
+- Logs: **Integrations → MetService → Logs**; `LOG_LEVEL=debug` shows each request.
+
+## Limits
+
+- Forecasts only: the integration does not read the observations of MetService weather stations.
+- No MetService severe weather warnings: the Point Forecast API does not carry them.
+- The conditions are computed from rain and cloud cover: no thunderstorm, fog or hail.
+- 43 towns, five at most: no free coordinates.
+- Developed without an API key (see above): the units of each variable are converted from what the
+  API says in its answer; an unknown unit is skipped and logged, never published wrong.

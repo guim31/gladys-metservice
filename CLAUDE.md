@@ -32,14 +32,18 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
-src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+src/app.js                        MetServiceApp: towns, 1-minute tick, errors, states, trigger, widget, actions
+src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization + towns
+src/towns.js                      the 43 MetService towns (ids are forever) and their coordinates
+src/metocean.js                   Point Forecast API client (POST /point/time, x-api-key header)
+src/model.js                      raw answer -> hourly series (units converted); hour, days, rain window
+src/device.js                     one device per town: features and states
+src/rain.js                       "Rain expected" scene trigger
+src/widgets.js                    "MetService forecast" widget
+src/i18n.js                       every text, en / fr / de / es
+src/store.js, src/issues.js       /data persistence; failures logged once
+gladys-assistant-integration.json manifest: name, config_schema, actions, widgets, scenes...
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (mandatory)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
@@ -259,3 +263,29 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## MetService (propre à cette intégration)
+
+- **Source** : l’API officielle MetService Point Forecast (MetOcean), `POST
+https://forecast-v2.metoceanapi.com/point/time`, clé dans l’en-tête `x-api-key` (jamais dans
+  l’URL). Les JSON publics de metservice.com (`publicData/localForecast<Ville>`, `localObs_<ville>`)
+  répondent sans clé (vérifié le 03/12/2026) mais portent `"_usage": "This data is restricted and
+may only be used with explicit permission from MetService NZ"` : **ne pas les utiliser**.
+- **Coût** : facturé en unités = variables × points par requête, quel que soit le nombre d’heures
+  (en-tête `x-charge-amount`). D’où une requête par ville qui rapporte 48 h horaires (minuit
+  aujourd’hui → minuit après-demain, heure NZ) et un tick d’une minute qui fait avancer les valeurs
+  depuis `/data` sans requête. Vent demandé en composantes est/nord (2 unités) : vitesse et
+  direction calculées ici (direction « d’où il vient », formule de la doc).
+- **Unités** : chaque variable annonce les siennes (`units`). Vues chez d’autres clients : degreeK,
+  percent, meterPerSecond, millimeterPerHour ; la pression n’a pas été vue (pascal supposé, hPa
+  accepté). Une unité inconnue → série ignorée et une ligne de log, jamais une valeur fausse.
+  `noData[i] ≠ 0` → valeur nulle.
+- **Erreurs réelles** (sans clé) : HTTP 401, corps `["401 x-api-key not supplied"]` ou
+  `["401 Unauthorized"]` (fixtures). 402/403 traités comme offre ou limite d’usage, 429 → pause
+  d’une heure. Le statut de connexion passe l’objet `{ en, fr, de, es }`.
+- **Offre gratuite** : « starter », non commerciale, volume d’unités mensuel inclus (le chiffre
+  n’est lisible que dans la console connectée).
+- **Pas de clé pendant le développement** : les fixtures `wellington.json` / `auckland.json` sont
+  construites au format documenté (swagger + exemples officiels), pas capturées. À remplacer par
+  de vraies réponses anonymisées dès qu’un utilisateur en fournit.
+- Fuseau `Pacific/Auckland` pour les jours (heure d’été comprise : un jour de 23 h fin septembre).

@@ -1,77 +1,84 @@
+// -----------------------------------------------------------------------------
+// Dashboard widget "MetService forecast": within the core budget, every
+// referenced feature exists, the optional blocks can be hidden, and showing
+// it never spends a request.
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { createAll, createWorld } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+const get = (world, settings, language = 'en') =>
+  world.gladys.fake.widgetGet('metservice_forecast', { settings, language });
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
-
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
-
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
-  }
-});
-
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
+test('the full widget: heading, four values, the coming hours, today and tomorrow', async () => {
+  const world = await createWorld();
+  await createAll(world);
+  const [device] = world.gladys.fake.discoveredDevices;
+  const ack = await get(world, { device: device.external_id });
+  assert.equal(ack.success, true);
+  const { content } = ack.data;
+  assert.deepEqual(validateWidgetContent(content), []);
+  assert.ok(content.components.length <= 8);
+  assert.ok(content.components.filter((c) => c.type === 'text').length <= 2);
+  assert.deepEqual(
+    content.components.map((c) => c.type),
+    ['text', 'value', 'value', 'value', 'value', 'card-list', 'status'],
   );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
+  assert.equal(content.components[0].text, 'MetService Wellington · Partly cloudy');
+  const featureIds = new Set(device.features.map((f) => f.external_id));
+  for (const component of content.components.filter((c) => c.device_feature)) {
+    assert.ok(featureIds.has(component.device_feature), component.device_feature);
   }
+  const hours = content.components[5].items;
+  assert.equal(hours.length, 4);
+  assert.match(hours[0].title, /^16:00 · /);
+  const days = content.components[6].items;
+  assert.match(days[0].label, /^Today/);
+  assert.match(days[1].label, /^Tomorrow · Rain/);
+  assert.match(days[1].value, /12\.9 mm/);
+  for (const item of days) {
+    assert.ok(item.value.length <= 40);
+  }
+  assert.equal(world.api.calls.length, 1, 'no request for the widget');
+  await world.stop();
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
-});
-
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
+test('the blocks can be hidden, and the texts follow the language', async () => {
+  const world = await createWorld();
+  await createAll(world);
+  const [device] = world.gladys.fake.discoveredDevices;
+  const ack = await get(
+    world,
+    { device: device.external_id, show_hours: false, show_days: false },
+    'fr',
   );
+  const types = ack.data.content.components.map((c) => c.type);
+  assert.deepEqual(types, ['text', 'value', 'value', 'value', 'value']);
+  assert.equal(ack.data.content.components[2].label, 'Ressenti');
+  await world.stop();
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('the name given in Gladys is the heading', async () => {
+  const world = await createWorld();
+  await createAll(world);
+  const [device] = world.gladys.fake.discoveredDevices;
+  const refreshes = world.gladys.fake.widgetRefreshes.length;
+  await world.gladys.fake.deviceUpdated({ ...device, name: 'Météo Welly' });
+  assert.ok(world.gladys.fake.widgetRefreshes.length > refreshes, 'refresh asked');
+  const ack = await get(world, { device: device.external_id });
+  assert.match(ack.data.content.components[0].text, /^Météo Welly · /);
+  await world.stop();
+});
+
+test('no town picked, an unknown town, no forecast yet: a short message', async () => {
+  const world = await createWorld({ routes: { wellington: 503 } });
+  let ack = await get(world, {}, 'de');
+  assert.match(ack.data.content.components[0].text, /Wähle/);
+  ack = await get(world, { device: 'ext:test-integration:town:atlantis' });
+  assert.match(ack.data.content.components[0].text, /no longer configured/);
+  ack = await get(world, { device: 'ext:test-integration:town:wellington' }, 'es');
+  assert.match(ack.data.content.components[0].text, /A la espera/);
+  await world.stop();
 });
